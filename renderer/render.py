@@ -18,6 +18,8 @@ post.json
 }
 Inline *...* sets italics. Inline [[...]] marks the accent words (pink, yellow or red depending on style,
 or the pink underline on body slides). Blank lines split paragraphs.
+Optional per slide: "bg" (stars, orbits, bands) and "color" for [[...]] on body slides
+(yellow, pink, orange, red, blue, green).
 All words come from Matt. This script only sets type.
 """
 import html, json, os, re, sys
@@ -35,6 +37,48 @@ C = dict(ground="#121010", ink="#F2E8D5", muted="#A69C8C", hair="#3A3532", yello
 STYLE_CLASS = {"Plain": "plain", "Soft 70s serif": "soft70s", "Wide caps": "widecaps", "Bold geometric": "boldgeo",
                "Rounded 70s": "rounded70s", "Color echo": "echo", "Condensed deco": "deco", "Classic serif": "classic",
                "Label plus line": "plain"}
+
+import math, random
+
+def _star(r, cx, cy):
+    """Four-point sparkle, the brand's star shape."""
+    pts=[]
+    for i in range(8):
+        a=math.pi/2*i/2 - math.pi/2
+        rr=r if i%2==0 else r*0.28
+        pts.append(f"{cx+rr*math.cos(a):.1f},{cy+rr*math.sin(a):.1f}")
+    return "M"+" L".join(pts)+" Z"
+
+def background_svg(kind, seed=1):
+    """Brand backgrounds from the kit: stars, orbits, bands. Kept faint so text stays readable."""
+    if not kind or kind == "none":
+        return ""
+    rnd = random.Random(seed); w, h = W, H; out = ""
+    if kind == "stars":
+        for _ in range(170):
+            x, y = rnd.random()*w, rnd.random()*h
+            r = rnd.choice([1, 1, 1, 1.4, 1.8, 2.2])
+            out += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{C["ink"]}" opacity="{rnd.choice([.18,.25,.35,.5])}"/>'
+        for col in [C["yellow"], C["pink"], C["ink"], C["blue"]]:
+            # sparkles stay near the edges, away from the text block
+            # sparkles live in the side margins only, so they never touch the text
+            x = rnd.choice([rnd.uniform(30, 78), rnd.uniform(w-78, w-30)])
+            y = rnd.uniform(70, h-70)
+            out += f'<path d="{_star(rnd.choice([14,18,22]), x, y)}" fill="{col}" opacity=".9"/>'
+    elif kind == "orbits":
+        cx, cy, m = w*1.0, h*0.05, max(w, h)
+        for rr in [.35, .55, .75, .95, 1.15]:
+            out += f'<circle cx="{cx}" cy="{cy}" r="{rr*m:.0f}" fill="none" stroke="{C["ink"]}" stroke-opacity=".10" stroke-width="2"/>'
+        for deg, rr, r, col in [(128, .75, 14, C["pink"]), (100, .55, 9, C["yellow"])]:
+            a = math.radians(deg)
+            out += f'<circle cx="{cx+rr*m*math.cos(a):.0f}" cy="{cy+rr*m*math.sin(a):.0f}" r="{r}" fill="{col}"/>'
+    elif kind == "bands":
+        bh = h*0.012
+        for i, col in enumerate([C["yellow"], C["orange"], C["red"], C["pink"]]):
+            out += f'<rect x="0" y="{h-bh*(4-i)-bh*1.5:.1f}" width="{w}" height="{bh:.1f}" fill="{col}"/>'
+    return f'<svg class="bg" xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{out}</svg>'
+
+EM_COLORS = {"yellow": "yellow", "pink": "pink", "orange": "orange", "red": "red", "blue": "blue", "green": "green"}
 
 def font_face(family, file, weight="100 900", style="normal"):
     return f"@font-face{{font-family:'{family}';src:url('file://{FONTS/file}') format('woff2');font-weight:{weight};font-style:{style};}}"
@@ -55,11 +99,13 @@ CSS = f"""
 {FACES}
 *{{box-sizing:border-box}}
 html,body{{margin:0;width:{W}px;height:{H}px;background:{C['ground']};}}
-.card{{width:{W}px;height:{H}px;padding:112px 104px;display:flex;flex-direction:column;color:{C['ink']};font-family:'Didact Gothic',sans-serif;}}
+.bg{{position:absolute;left:0;top:0;z-index:0}}
+.card{{position:relative;z-index:1;width:{W}px;height:{H}px;padding:112px 104px;display:flex;flex-direction:column;color:{C['ink']};font-family:'Didact Gothic',sans-serif;}}
 .fit{{flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden;min-height:0}}
 p{{margin:0}}
 .body p+p{{margin-top:40px}}
 .body{{font-size:48px;line-height:1.55}}
+.body .em{{color:var(--em,{C['yellow']})}}
 .u{{text-decoration:underline;text-decoration-color:{C['pink']};text-decoration-thickness:6px;text-underline-offset:12px}}
 .first-yellow p:first-child{{color:{C['yellow']}}}
 .tag{{font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.2em;text-transform:uppercase;color:{C['muted']};margin-top:24px}}
@@ -147,10 +193,12 @@ def slide_html(s):
     accent = s.get("accent", "None")
     em = "u" if accent == "Pink underline" else "em"
     extra = " first-yellow" if accent == "Yellow first sentence" else ""
-    return f'<div class="fit"><div class="body{extra}" data-fit>{paras(s["text"], em)}</div></div>{tag}'
+    col = C.get(EM_COLORS.get(s.get("color", "yellow"), "yellow"))
+    return f'<div class="fit"><div class="body{extra}" style="--em:{col}" data-fit>{paras(s["text"], em)}</div></div>{tag}'
 
-def page(s):
-    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="card">{slide_html(s)}</div></body></html>'
+def page(s, seed=1):
+    bg = background_svg(s.get("bg"), seed)
+    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{bg}<div class="card">{slide_html(s)}</div></body></html>'
 
 def render(post, out_dir):
     out_dir = Path(out_dir).resolve(); out_dir.mkdir(parents=True, exist_ok=True)
@@ -160,7 +208,7 @@ def render(post, out_dir):
         pg = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
         for i, s in enumerate(post["slides"], 1):
             tmp = out_dir / f".slide{i}.html"
-            tmp.write_text(page(s), encoding="utf-8")
+            tmp.write_text(page(s, seed=i*7+len(post["id"])), encoding="utf-8")
             pg.goto(tmp.as_uri())
             pg.evaluate("document.fonts.ready.then(()=>true)")
             pg.wait_for_timeout(150)
