@@ -16,7 +16,7 @@ post.json
     {"type": "word", "word": "telos", "note": "Greek", "text": "Matt's definition."}
   ]
 }
-Inline [[...]] marks the accent words (pink, yellow or red depending on style,
+Inline *...* sets italics. Inline [[...]] marks the accent words (pink, yellow or red depending on style,
 or the pink underline on body slides). Blank lines split paragraphs.
 All words come from Matt. This script only sets type.
 """
@@ -108,7 +108,9 @@ FIT_JS = """
 
 def inline(text, em_class="em"):
     out = html.escape(text)
-    return re.sub(r"\[\[(.+?)\]\]", lambda m: f'<span class="{em_class}">{m.group(1)}</span>', out)
+    out = re.sub(r"\[\[(.+?)\]\]", lambda m: f'<span class="{em_class}">{m.group(1)}</span>', out)
+    # *word* renders in italics (Fraunces italic is already loaded)
+    return re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r'<i style="font-style:italic">\1</i>', out)
 
 def paras(text, em_class="em"):
     return "".join(f"<p>{inline(p.strip(), em_class).replace(chr(10), '<br>')}</p>"
