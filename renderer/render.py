@@ -20,7 +20,7 @@ Inline *...* sets italics. Inline [[...]] marks the accent words (pink, yellow o
 or the pink underline on body slides). Blank lines split paragraphs.
 Optional per slide: "bg" (stars, orbits, bands, galaxy, lights, lights-tr; combine with +) and "color" for [[...]]
 on body and line slides (yellow, pink, orange, red, blue, green). Hooks take "fg" and "shadow"; underlined body
-slides take "ucolor" and "size": "big" (same body font, larger, for short statements). Optional per post: "theme": "christmas" (retro red, green, gold and cream).
+slides take "ucolor"; "photo" slides take "src" (local image path) plus a short line; and "size": "big" (same body font, larger, for short statements). Optional per post: "theme": "christmas" (retro red, green, gold and cream).
 All words come from Matt. This script only sets type.
 """
 import html, json, os, re, sys
@@ -150,6 +150,8 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:{C['ground']};}}
 p{{margin:0}}
 .body p+p{{margin-top:40px}}
 .body{{font-size:48px;line-height:1.55}}
+.photo-wrap{{display:flex;justify-content:center;margin:28px 0 44px}}
+.photo{{width:600px;border:16px solid {C['ink']};border-bottom-width:22px;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(0,0,0,.6)}}
 .body.big{{font-size:68px;line-height:1.4}}
 .body .em{{color:var(--em,{C['yellow']})}}
 .u{{text-decoration:underline;text-decoration-color:{C['pink']};text-decoration-thickness:6px;text-underline-offset:12px}}
@@ -243,6 +245,12 @@ def slide_html(s, theme=None):
         if s.get("fg"): st += f"color:{_col(s['fg'], theme)};"
         if s.get("shadow"): st += f"text-shadow:8px 8px 0 {_col(s['shadow'], theme)};"
         return f'<div class="fit"><div class="{cls}" style="{st}" data-fit>{paras(s["text"])}</div></div>{tag}'
+    if t == "photo":
+        cls = STYLE_CLASS.get(s.get("style", "Plain"), "plain")
+        st = "font-size:70px;"
+        if s.get("fg"): st += f"color:{_col(s['fg'], theme)};"
+        return (f'<div class="photo-wrap"><img class="photo" src="file://{html.escape(s["src"])}"></div>'
+                f'<div class="fit"><div class="{cls}" style="{st}" data-fit>{paras(s["text"])}</div></div>{tag}')
     if t == "line":
         return f'<div class="fit"><div class="plain" style="--em:{_col(s.get("color", "yellow"), theme)}" data-fit>{paras(s["text"])}</div></div>{tag}'
     if t == "label":
