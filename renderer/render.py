@@ -218,6 +218,8 @@ def paras(text, em_class="em"):
                    for p in re.split(r"\n\s*\n", text.strip()) if p.strip())
 
 def _col(name, theme=None):
+    if name.startswith("#"):
+        return name
     if theme in THEME_EM and name in THEME_EM[theme]:
         return THEME_EM[theme][name]
     if name in ("cream", "ink"):
