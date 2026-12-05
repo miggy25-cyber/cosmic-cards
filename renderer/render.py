@@ -150,8 +150,8 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:{C['ground']};}}
 p{{margin:0}}
 .body p+p{{margin-top:40px}}
 .body{{font-size:48px;line-height:1.55}}
-.photo-wrap{{display:flex;justify-content:center;margin:28px 0 44px}}
-.photo{{width:600px;border:16px solid {C['ink']};border-bottom-width:22px;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(0,0,0,.6)}}
+.photo-wrap{{display:flex;justify-content:center;margin:0 0 56px}}
+.photo{{width:640px;border:16px solid {C['ink']};border-bottom-width:22px;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(0,0,0,.6)}}
 .body.big{{font-size:68px;line-height:1.4}}
 .body .em{{color:var(--em,{C['yellow']})}}
 .u{{text-decoration:underline;text-decoration-color:{C['pink']};text-decoration-thickness:6px;text-underline-offset:12px}}
