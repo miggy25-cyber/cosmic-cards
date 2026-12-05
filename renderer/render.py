@@ -18,8 +18,9 @@ post.json
 }
 Inline *...* sets italics. Inline [[...]] marks the accent words (pink, yellow or red depending on style,
 or the pink underline on body slides). Blank lines split paragraphs.
-Optional per slide: "bg" (stars, orbits, bands) and "color" for [[...]] on body slides
-(yellow, pink, orange, red, blue, green).
+Optional per slide: "bg" (stars, orbits, bands, galaxy, lights, lights-tr; combine with +) and "color" for [[...]]
+on body and line slides (yellow, pink, orange, red, blue, green). Hooks take "fg" and "shadow"; underlined body
+slides take "ucolor". Optional per post: "theme": "christmas" (retro red, green, gold and cream).
 All words come from Matt. This script only sets type.
 """
 import html, json, os, re, sys
@@ -49,17 +50,60 @@ def _star(r, cx, cy):
         pts.append(f"{cx+rr*math.cos(a):.1f},{cy+rr*math.sin(a):.1f}")
     return "M"+" L".join(pts)+" Z"
 
-def background_svg(kind, seed=1):
-    """Brand backgrounds from the kit: stars, orbits, bands. Kept faint so text stays readable."""
+XMAS = dict(red="#D8392B", green="#3FA45B", gold="#F2C230", cream="#F2E8D5", blue="#4AB3E0", orange="#F08A24")
+
+def _bulb(x, y, ang, col):
+    """One retro C9 bulb hanging from the wire at (x, y), pointing along ang (degrees)."""
+    return (f'<g transform="translate({x:.1f},{y:.1f}) rotate({ang:.1f})">'
+            f'<rect x="-7" y="-4" width="14" height="14" rx="2" fill="#2E4A33"/>'
+            f'<path d="M0,8 C16,14 15,40 0,52 C-15,40 -16,14 0,8 Z" fill="{col}"/>'
+            f'<path d="M-4,18 C-8,26 -7,34 -4,40" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+            f'</g>')
+
+def _lights(w, corner):
+    """A cartoon string of Christmas lights. corner: 'top' drapes across the top edge, 'tr' hangs in the top right."""
+    if corner == "tr":
+        p0, c, p1, n = (560, -6), (840, 150), (w+10, 210), 7
+    else:
+        p0, c, p1, n = (-20, 18), (w/2, 150), (w+20, 18), 11
+    wire = f'<path d="M{p0[0]},{p0[1]} Q{c[0]},{c[1]} {p1[0]},{p1[1]}" stroke="#2E4A33" stroke-width="5" fill="none"/>'
+    cols = [XMAS["red"], XMAS["gold"], XMAS["green"], XMAS["blue"], XMAS["orange"]]
+    out = wire
+    for i in range(n):
+        t = (i + 0.5) / n
+        x = (1-t)**2*p0[0] + 2*(1-t)*t*c[0] + t*t*p1[0]
+        y = (1-t)**2*p0[1] + 2*(1-t)*t*c[1] + t*t*p1[1]
+        dx = 2*(1-t)*(c[0]-p0[0]) + 2*t*(p1[0]-c[0]); dy = 2*(1-t)*(c[1]-p0[1]) + 2*t*(p1[1]-c[1])
+        ang = math.degrees(math.atan2(dy, dx)) + (0 if i % 2 else 8) - (0 if i % 2 else 16)
+        out += _bulb(x, y, ang, cols[i % len(cols)])
+    return out
+
+def background_svg(kind, seed=1, theme=None):
+    """Brand backgrounds from the kit: stars, orbits, bands, plus galaxy and lights for the Christmas theme.
+    Kinds can be combined with '+', for example 'galaxy+lights'."""
     if not kind or kind == "none":
         return ""
+    parts = kind.split("+")
+    if len(parts) > 1:
+        inner = "".join(re.sub(r'^<svg[^>]*>|</svg>$', '', background_svg(k, seed, theme)) for k in parts)
+        return f'<svg class="bg" xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{inner}</svg>'
     rnd = random.Random(seed); w, h = W, H; out = ""
-    if kind == "stars":
+    sparkle_cols = [XMAS["gold"], XMAS["red"], XMAS["cream"], XMAS["green"]] if theme == "christmas" else [C["yellow"], C["pink"], C["ink"], C["blue"]]
+    if kind == "galaxy":
+        g1, g2 = (XMAS["green"], XMAS["red"]) if theme == "christmas" else (C["blue"], C["pink"])
+        out += (f'<defs><radialGradient id="n1"><stop offset="0" stop-color="{g1}" stop-opacity=".16"/><stop offset="1" stop-color="{g1}" stop-opacity="0"/></radialGradient>'
+                f'<radialGradient id="n2"><stop offset="0" stop-color="{g2}" stop-opacity=".12"/><stop offset="1" stop-color="{g2}" stop-opacity="0"/></radialGradient></defs>'
+                f'<ellipse cx="{w*0.08:.0f}" cy="{h*0.9:.0f}" rx="560" ry="420" fill="url(#n1)"/>'
+                f'<ellipse cx="{w*0.95:.0f}" cy="{h*0.1:.0f}" rx="520" ry="380" fill="url(#n2)"/>')
+        kind = "stars"
+    if kind in ("lights", "lights-tr"):
+        out += _lights(w, "tr" if kind == "lights-tr" else "top")
+    elif kind == "stars":
         for _ in range(170):
             x, y = rnd.random()*w, rnd.random()*h
             r = rnd.choice([1, 1, 1, 1.4, 1.8, 2.2])
             out += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{C["ink"]}" opacity="{rnd.choice([.18,.25,.35,.5])}"/>'
-        for col in [C["yellow"], C["pink"], C["ink"], C["blue"]]:
+        for col in sparkle_cols:
             # sparkles stay near the edges, away from the text block
             # sparkles live in the side margins only, so they never touch the text
             x = rnd.choice([rnd.uniform(30, 78), rnd.uniform(w-78, w-30)])
@@ -79,6 +123,7 @@ def background_svg(kind, seed=1):
     return f'<svg class="bg" xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{out}</svg>'
 
 EM_COLORS = {"yellow": "yellow", "pink": "pink", "orange": "orange", "red": "red", "blue": "blue", "green": "green"}
+THEME_EM = {"christmas": {"red": "#D8392B", "green": "#3FA45B", "yellow": "#F2C230", "gold": "#F2C230"}}
 
 def font_face(family, file, weight="100 900", style="normal"):
     return f"@font-face{{font-family:'{family}';src:url('file://{FONTS/file}') format('woff2');font-weight:{weight};font-style:{style};}}"
@@ -133,6 +178,15 @@ p{{margin:0}}
 .note{{font-family:Michroma,sans-serif;font-size:24px;letter-spacing:.2em;text-transform:uppercase;color:{C['muted']};margin:28px 0 48px}}
 """
 
+XMAS_CSS = f"""
+.u{{text-decoration-color:var(--u,{XMAS['red']})}}
+.soft70s{{color:{XMAS['gold']};text-shadow:8px 8px 0 {XMAS['red']}}}
+.rounded70s{{color:{XMAS['red']}}}
+.classic .em{{color:{XMAS['green']}}}
+.plain .em{{color:var(--em,{XMAS['gold']})}}
+.boldgeo .em{{color:{XMAS['red']}}}
+"""
+
 FIT_JS = """
 () => {
   for (const box of document.querySelectorAll('.fit')) {
@@ -162,7 +216,14 @@ def paras(text, em_class="em"):
     return "".join(f"<p>{inline(p.strip(), em_class).replace(chr(10), '<br>')}</p>"
                    for p in re.split(r"\n\s*\n", text.strip()) if p.strip())
 
-def slide_html(s):
+def _col(name, theme=None):
+    if theme in THEME_EM and name in THEME_EM[theme]:
+        return THEME_EM[theme][name]
+    if name in ("cream", "ink"):
+        return C["ink"]
+    return C.get(EM_COLORS.get(name, "yellow"), name)
+
+def slide_html(s, theme=None):
     t = s.get("type", "body")
     tag = f'<div class="tag">{html.escape(s["tag"])}</div>' if s.get("tag") else ""
     if t == "hook":
@@ -175,9 +236,12 @@ def slide_html(s):
                              for i, col in enumerate([C["pink"], C["green"], C["orange"]]))
             return (f'<div class="fit"><div class="echo-wrap">{layers}'
                     f'<div class="echo" data-fit style="position:relative;z-index:9;color:{C["ink"]}">{txt}</div></div></div>{tag}')
-        return f'<div class="fit"><div class="{cls}" data-fit>{paras(s["text"])}</div></div>{tag}'
+        st = ""
+        if s.get("fg"): st += f"color:{_col(s['fg'], theme)};"
+        if s.get("shadow"): st += f"text-shadow:8px 8px 0 {_col(s['shadow'], theme)};"
+        return f'<div class="fit"><div class="{cls}" style="{st}" data-fit>{paras(s["text"])}</div></div>{tag}'
     if t == "line":
-        return f'<div class="fit"><div class="plain" data-fit>{paras(s["text"])}</div></div>{tag}'
+        return f'<div class="fit"><div class="plain" style="--em:{_col(s.get("color", "yellow"), theme)}" data-fit>{paras(s["text"])}</div></div>{tag}'
     if t == "label":
         return f'<div class="fit"><div class="label">{html.escape(s["label"])}</div><div class="plain" data-fit>{paras(s["text"])}</div></div>{tag}'
     if t == "quote":
@@ -193,12 +257,14 @@ def slide_html(s):
     accent = s.get("accent", "None")
     em = "u" if accent == "Pink underline" else "em"
     extra = " first-yellow" if accent == "Yellow first sentence" else ""
-    col = C.get(EM_COLORS.get(s.get("color", "yellow"), "yellow"))
-    return f'<div class="fit"><div class="body{extra}" style="--em:{col}" data-fit>{paras(s["text"], em)}</div></div>{tag}'
+    col = _col(s.get("color", "yellow"), theme)
+    ucol = _col(s.get("ucolor", "red"), theme) if theme == "christmas" else C["pink"]
+    return f'<div class="fit"><div class="body{extra}" style="--em:{col};--u:{ucol}" data-fit>{paras(s["text"], em)}</div></div>{tag}'
 
-def page(s, seed=1):
-    bg = background_svg(s.get("bg"), seed)
-    return f'<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{bg}<div class="card">{slide_html(s)}</div></body></html>'
+def page(s, seed=1, theme=None):
+    bg = background_svg(s.get("bg"), seed, theme)
+    css = CSS + (XMAS_CSS if theme == "christmas" else "")
+    return f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body>{bg}<div class="card">{slide_html(s, theme)}</div></body></html>'
 
 def render(post, out_dir):
     out_dir = Path(out_dir).resolve(); out_dir.mkdir(parents=True, exist_ok=True)
@@ -208,7 +274,7 @@ def render(post, out_dir):
         pg = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
         for i, s in enumerate(post["slides"], 1):
             tmp = out_dir / f".slide{i}.html"
-            tmp.write_text(page(s, seed=i*7+len(post["id"])), encoding="utf-8")
+            tmp.write_text(page(s, seed=i*7+len(post["id"]), theme=post.get("theme")), encoding="utf-8")
             pg.goto(tmp.as_uri())
             pg.evaluate("document.fonts.ready.then(()=>true)")
             pg.wait_for_timeout(150)
