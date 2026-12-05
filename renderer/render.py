@@ -20,7 +20,7 @@ Inline *...* sets italics. Inline [[...]] marks the accent words (pink, yellow o
 or the pink underline on body slides). Blank lines split paragraphs.
 Optional per slide: "bg" (stars, orbits, bands, galaxy, lights, lights-tr; combine with +) and "color" for [[...]]
 on body and line slides (yellow, pink, orange, red, blue, green). Hooks take "fg" and "shadow"; underlined body
-slides take "ucolor". Optional per post: "theme": "christmas" (retro red, green, gold and cream).
+slides take "ucolor" and "size": "big" (same body font, larger, for short statements). Optional per post: "theme": "christmas" (retro red, green, gold and cream).
 All words come from Matt. This script only sets type.
 """
 import html, json, os, re, sys
@@ -106,7 +106,7 @@ def background_svg(kind, seed=1, theme=None):
         for col in sparkle_cols:
             # sparkles stay near the edges, away from the text block
             # sparkles live in the side margins only, so they never touch the text
-            x = rnd.choice([rnd.uniform(30, 78), rnd.uniform(w-78, w-30)])
+            x = rnd.choice([rnd.uniform(26, 56), rnd.uniform(w-56, w-26)])
             y = rnd.uniform(70, h-70)
             out += f'<path d="{_star(rnd.choice([14,18,22]), x, y)}" fill="{col}" opacity=".9"/>'
     elif kind == "orbits":
@@ -150,6 +150,7 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:{C['ground']};}}
 p{{margin:0}}
 .body p+p{{margin-top:40px}}
 .body{{font-size:48px;line-height:1.55}}
+.body.big{{font-size:68px;line-height:1.4}}
 .body .em{{color:var(--em,{C['yellow']})}}
 .u{{text-decoration:underline;text-decoration-color:{C['pink']};text-decoration-thickness:6px;text-underline-offset:12px}}
 .first-yellow p:first-child{{color:{C['yellow']}}}
@@ -257,6 +258,7 @@ def slide_html(s, theme=None):
     accent = s.get("accent", "None")
     em = "u" if accent == "Pink underline" else "em"
     extra = " first-yellow" if accent == "Yellow first sentence" else ""
+    if s.get("size") == "big": extra += " big"
     col = _col(s.get("color", "yellow"), theme)
     ucol = _col(s.get("ucolor", "red"), theme) if theme == "christmas" else C["pink"]
     return f'<div class="fit"><div class="body{extra}" style="--em:{col};--u:{ucol}" data-fit>{paras(s["text"], em)}</div></div>{tag}'
